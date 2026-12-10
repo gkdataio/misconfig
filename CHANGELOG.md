@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.2
+
+- The action's description, which GitHub Marketplace shows and searches, says what it is, a security check, and names MCP servers among what it covers. The package's description and keywords on npm say the same.
+- The README has a GitHub Action section near the top, with a whole workflow to copy.
+
 ## 1.7.1
 
 - The GitHub Action is named misconfig AI agent check, the name it's listed under on GitHub Marketplace. A workflow uses it as before, as `gkdataio/misconfig` at a tag or commit.

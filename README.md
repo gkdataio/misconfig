@@ -11,7 +11,7 @@
 
 # misconfig
 
-misconfig checks the settings that control Claude Code, Codex and other coding agents. It shows which file sets a permission, starts an MCP server or runs a hook, says what's risky, and fixes what has one right answer.
+misconfig is a security check for the settings that control Claude Code, Codex, Cursor and other AI coding agents. It shows which file sets a permission, starts an MCP server or runs a hook, says what's risky, and fixes what has one right answer.
 
 ```sh
 npx @misconfig/cli              # this project and the agent settings on this computer
@@ -22,15 +22,31 @@ npx @misconfig/cli --open       # the full report as a page on your computer
 
 Run it in the folder you open your agents in, usually the project root. It works on macOS, Windows and Linux with Node.js 18 or later. On Windows, if PowerShell blocks `npx`, type `npx.cmd` instead.
 
-In GitHub Actions, add the action after the checkout step. It checks the repository and fails the job at the level you choose:
+## GitHub Action
+
+The action checks a repository on every pull request: agent permissions, MCP servers, hooks, and instruction files such as `CLAUDE.md` and `AGENTS.md`, for risky settings, prompt-injection text and known malware. It fails the job at the level you choose and saves the findings as SARIF for code scanning.
 
 ```yaml
-- uses: gkdataio/misconfig@v1.7.1
-  with:
-    fail-on: high
+name: misconfig
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  agent-settings:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: gkdataio/misconfig@v1.7.2
+        with:
+          fail-on: high
 ```
 
-[In CI](https://github.com/gkdataio/misconfig#in-ci) has the workflow that also sends each finding to code scanning.
+The action runs from this repository at the tag you name, so nothing is fetched from npm. [In CI](https://github.com/gkdataio/misconfig#in-ci) lists its inputs and has the workflow that sends each finding to the repository's Security tab.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/gkdataio/misconfig/main/assets/terminal.png" alt="misconfig checking a sample project: the files that control its agents, its findings one line each, and a grade of F" width="820">
@@ -56,8 +72,8 @@ Every rule, with why it matters and how to fix it, is at [misconfig.ai/rules](ht
 The report is short. Each finding is one line, with where it is, and the grade is right below the list. `--explain` adds why each one matters, its fix and its rule.
 
 ```sh
-npx @misconfig/cli@1.7.1
-npx @misconfig/cli@1.7.1 --explain
+npx @misconfig/cli@1.7.2
+npx @misconfig/cli@1.7.2 --explain
 ```
 
 Four checks are new:
@@ -134,8 +150,8 @@ Once this computer has a [history](https://github.com/gkdataio/misconfig#review-
 A check of this computer also records its agent settings, so the next check can say what changed since, and you can approve the changes you expected.
 
 ```sh
-npx @misconfig/cli@1.7.1 --review
-npx @misconfig/cli@1.7.1 --history
+npx @misconfig/cli@1.7.2 --review
+npx @misconfig/cli@1.7.2 --history
 ```
 
 The review comes after the findings. It lists what was added, edited or removed since your last scan and what's still waiting for your approval, and names each file with a critical or high finding so its settings aren't approved unread. `--review` walks through the list, `--approve ID` decides one item, and `--history` shows the timeline with who approved what. Accepting a risk keeps the finding, its severity and its effect on the score in every report, marked **risk accepted**.
@@ -186,7 +202,7 @@ A rule can only add a finding. It can't run anything, read a file misconfig does
 After checkout, run a project-only scan before installing the project's dependencies. Pin the CLI version in your workflow. This mode checks repository findings and skips personal approvals and history.
 
 ```sh
-npx --yes @misconfig/cli@1.7.1 --project-only --fail-on high
+npx --yes @misconfig/cli@1.7.2 --project-only --fail-on high
 ```
 
 On GitHub, copy the [example workflow](https://github.com/gkdataio/misconfig/blob/main/examples/github-actions/misconfig.yml) into `.github/workflows/misconfig.yml`. It checks out the repository, sets up Node.js and runs the CLI as a shell step. The `--yes` before the package name lets npx fetch the pinned CLI.
@@ -194,7 +210,7 @@ On GitHub, copy the [example workflow](https://github.com/gkdataio/misconfig/blo
 To see the findings in the repository's Security tab and on pull requests, use the action with code scanning. Copy the [code scanning workflow](https://github.com/gkdataio/misconfig/blob/main/examples/github-actions/code-scanning.yml) instead:
 
 ```yaml
-- uses: gkdataio/misconfig@v1.7.1
+- uses: gkdataio/misconfig@v1.7.2
   id: misconfig
   with:
     fail-on: high

@@ -1,7 +1,7 @@
 {
 	"name": "@misconfig/cli",
-	"version": "1.7.1",
-	"description": "Check AI agent settings for risks and known malware, and fix what has one right answer. Review changes since your last scan and keep a local history of approvals and accepted risks.",
+	"version": "1.7.2",
+	"description": "Security check for AI coding agent settings: Claude Code, Codex, Cursor, Copilot and MCP servers. Finds risky settings and known malware, and fixes what has one right answer.",
 	"keywords": [
 		"claude-code",
 		"codex",
@@ -13,7 +13,12 @@
 		"security",
 		"misconfiguration",
 		"malware",
-		"supply-chain"
+		"supply-chain",
+		"prompt-injection",
+		"ai-security",
+		"mcp-security",
+		"github-actions",
+		"sarif"
 	],
 	"homepage": "https://misconfig.ai",
 	"repository": {
