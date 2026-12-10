@@ -86,7 +86,8 @@ test("risk acceptance stays visible in text, HTML, JSON and scoring; unrelated s
 	await put(".claude.json", config);
 	const text = await run("--fail-on", "medium", "--open");
 	assert.equal(text.code, 1);
-	assert.match(text.stdout, /Risk accepted on/);
+	assert.match(text.stdout, /runs an unpinned package {2}~\/\.claude\.json:\d+ · risk accepted\n/);
+	assert.match((await run("--explain")).stdout, /Risk accepted on \d{4}-\d{2}-\d{2} by /);
 	const [reportDir] = (await readdir(home)).filter((f) => f.startsWith("misconfig-report-"));
 	const html = await readFile(path.join(home, reportDir, "report.html"), "utf8");
 	assert.match(html, /Risk accepted/);

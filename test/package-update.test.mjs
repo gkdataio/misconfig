@@ -68,7 +68,7 @@ test("an explicit registry query leaves the first interactive release announceme
 	const manual = await packageUpdate("1.4.0", { ...options, force: true });
 	assert.equal(manual.status, "current");
 	assert.equal(manual.firstReleaseNotice, false);
-	assert.match(updateMessage(await packageUpdate("1.4.0", options)), /Try --demo/);
+	assert.equal(updateMessage(await packageUpdate("1.4.0", options)), "You're running misconfig 1.4.0, the latest npm release.");
 	assert.equal(updateMessage(await packageUpdate("1.4.0", options)), "");
 });
 

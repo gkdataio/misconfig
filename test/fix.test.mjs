@@ -481,3 +481,37 @@ test("--fix starts no history, and --no-history leaves the one there alone", asy
 	assert.equal(next.changes.length, 2);
 	assert.ok(next.changes.every((r) => r.editor === null));
 });
+
+test("--fix removes backups from more than 30 days ago, apart from the ten newest, and nothing else", async () => {
+	const s = await setup("prune", { "code/shop/.claude/settings.json": SETTINGS });
+	const backups = path.join(s.home, ".misconfig", "backups");
+	const stamp = (daysAgo, n = 0) => new Date(Date.now() - daysAgo * 86_400_000 - n * 1000).toISOString().replace(/[:.]/g, "-");
+	// Twelve runs from two months ago, three from last week, a folder that
+	// isn't a run and, where links can be made, a link named like an old run.
+	const old = Array.from({ length: 12 }, (_, n) => stamp(60, n));
+	const recent = Array.from({ length: 3 }, (_, n) => stamp(7, n));
+	for (const name of [...old, ...recent, "notes"]) {
+		await mkdir(path.join(backups, name, "home"), { recursive: true });
+		await writeFile(path.join(backups, name, "home", "settings.json"), "{}");
+	}
+	const outside = path.join(s.home, "elsewhere");
+	await mkdir(outside);
+	await writeFile(path.join(outside, "keep.txt"), "keep");
+	const link = stamp(90);
+	const linked = await symlink(outside, path.join(backups, link), "dir").then(() => true, () => false);
+
+	const { code, stdout } = await run(s, ["--fix", "--yes"]);
+	assert.equal(code, 0, stdout);
+	const left = await readdir(backups);
+	// This run and last week's three are four of the ten newest, so the six
+	// newest of the old ones stay and the six oldest go.
+	assert.match(flat(stdout), /Removed 6 backups from more than 30 days ago\./);
+	for (const name of recent) assert.ok(left.includes(name), name);
+	assert.deepEqual(old.filter((name) => left.includes(name)), old.slice(0, 6));
+	assert.ok(left.includes("notes"));
+	if (linked) assert.ok(left.includes(link), "a link was removed");
+	assert.equal(await readFile(path.join(outside, "keep.txt"), "utf8"), "keep");
+	// The run just made can be undone.
+	assert.equal((await run(s, ["--undo", "--yes"])).code, 0);
+	assert.equal(await s.read("code/shop/.claude/settings.json"), SETTINGS);
+});

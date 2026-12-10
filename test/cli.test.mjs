@@ -208,11 +208,18 @@ test("--contribute isn't an option", async () => {
 	}
 });
 
+test("a second folder is refused, not checked in place of the first", async () => {
+	const { code, stdout, stderr } = await run(["--project-only", "one", "two"]);
+	assert.equal(code, 2);
+	assert.equal(stdout, "");
+	assert.match(stderr, /Choose one folder to check\. Both one and two were given\./);
+});
+
 test("--help lists only the options there are, and what each one sends", async () => {
 	const { code, stdout } = await run(["--help"]);
 	assert.equal(code, 0);
 	for (const option of ["--explain", "--lookup", "--open", "--offline", "--yes", "--json", "--jsonl", "--sarif FILE", "--rules FILE", "--project-only", "--fail-on", "--attribute", "--i-edited", "--session", "--check-update", "--no-update-check"]) assert.ok(stdout.includes(option), option);
-	assert.match(stdout, /Interactive computer scans also check for a newer CLI on npm/);
+	assert.match(stdout, /Interactive computer scans also check for a newer CLI on\s+npm/);
 	for (const gone of ["--share", "--contribute", "encrypt", "private"]) assert.ok(!stdout.includes(gone), gone);
 	assert.match(stdout, /Nothing else is sent\s+unless you use --lookup\./);
 	assert.match(stdout, /--open\s+Save the full report as a page on this computer and\s+open it in your browser\. Nothing is uploaded\./);
@@ -457,8 +464,8 @@ test("--rules checks with a company's own rules too, in every kind of output", a
 		const { code, stdout } = await run(["--rules", EXAMPLE_RULES, dir], { env: stub.online });
 		assert.equal(code, 0, stdout);
 		assert.match(stdout, /2 rules of\s+your\s+own\s+were\s+checked\s+too\./);
-		assert.match(stdout, /A project lets Claude Code run the deploy script without asking\n\s+\.claude\/settings\.json:5  ACME-DEPLOY-APPROVED\n/);
-		assert.match(stdout, /Claude Code doesn't use the company gateway\n\s+~\/\.claude\/settings\.json  ACME-GATEWAY\n/);
+		assert.match(stdout, /A project lets Claude Code run the deploy script without asking  \.claude\/settings\.json:5\n/);
+		assert.match(stdout, /Claude Code doesn't use the company gateway {2}~\/\.claude\/settings\.json\n/);
 		assert.deepEqual(stub.requests.map((r) => `${r.method} ${r.url}`), ["GET /api/known"], "the rules and what they find stay on this computer");
 
 		const full = JSON.parse((await run(["--rules", EXAMPLE_RULES, "--json", dir])).stdout);
@@ -722,7 +729,12 @@ test("a name can't give a CI system a command through the log", async (t) => {
 	// The report still shows each name, with a mark inside it.
 	const { stdout } = await run(["--project-only", dir]);
 	assert.match(stdout, /MCP server “#\ufffd#\[error\]Leaked” runs an unpinned package/);
-	if (folderNamed) assert.match(stdout, /^ +:\ufffd:error title=Leaked::rotate\/\.claude\/settings\.json:1  CC-ALLOW-ALL-BASH$/m);
+	// Where a finding is stands beside its title or on a line of its own, never
+	// at the start of a line as the folder's name spells it.
+	if (folderNamed) {
+		assert.match(stdout, /^ +:\ufffd:error title=Leaked::rotate\/\.claude\/settings\.json:1$/m);
+		assert.doesNotMatch(stdout, /^\s*::/m);
+	}
 	// A program that reads the JSON gets them as they were written.
 	const titles = JSON.parse((await run(["--project-only", "--json", dir])).stdout).findings.map((f) => f.title);
 	const records = (await run(["--project-only", "--jsonl", dir])).stdout.trimEnd().split("\n").map((line) => JSON.parse(line).title);

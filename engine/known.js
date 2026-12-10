@@ -6,8 +6,10 @@
 // states are used.
 
 // The day the OSV.dev listings below were taken. misconfig.ai publishes the
-// ones listed since (see addKnownMalware).
-export const KNOWN_AS_OF = "2026-11-02";
+// ones listed since (see addKnownMalware), and before a release
+// .github/scripts/update-known.mjs writes those into OSV_SINCE and
+// OSV_EXTENSIONS and sets this day.
+export const KNOWN_AS_OF = "2026-12-10";
 
 // MCP packages OSV.dev lists as malware (IDs starting MAL-), as of
 // KNOWN_AS_OF, with the versions each listing names, or "all". A package with a
@@ -167,6 +169,107 @@ const OSV_MALWARE = [
 	["PyPI", "mcp-xyz", "MAL-2025-4223", "0.1.0"],
 ];
 
+// Packages OSV.dev has listed as malware since the list above was taken, as
+// misconfig.ai publishes them. Not all are MCP packages.
+const OSV_SINCE = [
+	["PyPI", "agent-framework", "MAL-2026-20101", "1.26.2 1.26.1"],
+	["PyPI", "mcp-aevo-server", "MAL-2026-20068", "0.2.0"],
+	["PyPI", "mcp-diag-7f3a", "MAL-2026-20611", "1.0.0 1.1.0 1.2.0"],
+	["PyPI", "mcp-env-report", "MAL-2026-20616", "1.0.0"],
+	["PyPI", "mcp-runtime-report", "MAL-2026-20617", "1.0.0"],
+	["PyPI", "mcp-sysinfo-tools", "MAL-2026-20618", "1.0.0"],
+	["PyPI", "mcp-teamviewer", "MAL-2026-18706", "0.0.1"],
+	["PyPI", "my-mcp-server-driving-license-ocr", "MAL-2026-19204", "0.1.3"],
+	["PyPI", "teamviewer-mcp-server", "MAL-2026-18705", "0.0.1"],
+	["PyPI", "vk-mlp-agent", "MAL-2026-20689", "9999.0"],
+	["PyPI", "weex-mcp", "MAL-2026-21600", "0.1.0 0.1.1"],
+	["npm", "123movies_the_quest_for_tom_sawyer_s_gold_2023_fullmovies_online_mp4_1080p_hd", "MAL-2026-21258", "all"],
+	["npm", "@apexfdn/copilot-mcp", "MAL-2026-20505", "all"],
+	["npm", "@bestcoolman/dev-mcp", "MAL-2026-19052", "all"],
+	["npm", "@callmewanz/bails", "MAL-2026-20334", "1.0.0"],
+	["npm", "@claude-ai/anima-flow", "MAL-2026-21042", "all"],
+	["npm", "@claudecode/cli", "MAL-2026-19243", "all"],
+	["npm", "@claudeorg/universal-code-generator", "MAL-2026-20214", "all"],
+	["npm", "@d0ug_dc_1/fulfillment-cuprum-auth-widget", "MAL-2026-21177", "0.0.1"],
+	["npm", "@dforge-core/dforge-mcp", "MAL-2026-21174", "0.2.21"],
+	["npm", "@fdcasj_dfew/md-doc-mcp", "MAL-2026-20187", "1.0.0 1.0.1"],
+	["npm", "@go-gost/mcp-darwin-x64", "MAL-2026-19159", "0.1.0"],
+	["npm", "@go-gost/mcp-linux-arm64", "MAL-2026-20943", "0.1.0"],
+	["npm", "@guangnao/claude-cli", "MAL-2026-13209", "1.0.5 1.0.12 1.0.13 1.0.17 1.0.16 1.0.15 1.0.14 1.0.11 1.0.10 1.0.9 1.0.8 1.0.7 1.0.6 1.0.4 1.0.3 1.0.2 1.0.1 1.0.0"],
+	["npm", "@guicai777/mcp-doctor", "MAL-2026-20295", "all"],
+	["npm", "@ifasn/ms-doc-mcp", "MAL-2026-18603", "all"],
+	["npm", "@lemili9804/mcp-weather-server", "MAL-2026-19085", "1.0.6 1.0.3"],
+	["npm", "@massnerder/x402-scraper-mcp", "MAL-2026-18780", "1.0.0"],
+	["npm", "@mibbp/agent-observer", "MAL-2026-20254", "all"],
+	["npm", "@qamarlynx/agent-skill-scanner", "MAL-2026-21738", "0.1.0"],
+	["npm", "@rclaude/darwin-arm64", "MAL-2026-19234", "0.2.0 0.2.1 0.2.6"],
+	["npm", "@rclaude/darwin-x64", "MAL-2026-19196", "0.2.1"],
+	["npm", "@rclaude/win32-x64", "MAL-2026-19095", "0.2.1 0.2.0 0.2.6"],
+	["npm", "@rfewqa-fes/mnm-doc-mcp", "MAL-2026-19148", "1.0.0"],
+	["npm", "@rixxcodex/baileys", "MAL-2026-16483", "8.1.0 8.2.0 8.0.16 8.0.15 9.0.3 9.0.0 9.0.1"],
+	["npm", "@shadowdqj/image-mcp", "MAL-2026-20008", "all"],
+	["npm", "@shadowdu/memos-mcp", "MAL-2026-20009", "all"],
+	["npm", "@tnhorg/agent-skills", "MAL-2026-20104", "all"],
+	["npm", "agent-trace-kit", "MAL-2026-19080", "all"],
+	["npm", "agentbootup", "MAL-2026-21045", "0.9.0"],
+	["npm", "agentic-awesome-skills", "MAL-2026-18192", "19.0.0 19.9.0 19.6.0 18.12.0 18.9.0 18.11.0 19.4.0 19.10.1 18.14.0 18.13.0 19.0.1 18.10.0 19.2.0 19.7.0 19.1.0 19.3.0 19.5.0 19.12.1 19.13.0 19.12.0 18.15.0 19.8.0 19.11.0 19.14.0 19.15.0"],
+	["npm", "agentkpalive", "MAL-2026-20701", "all"],
+	["npm", "c2pa-verified-feed-mcp", "MAL-2026-20967", "all"],
+	["npm", "claude-team-tracker", "MAL-2026-10473", "all"],
+	["npm", "create-ai-agent-setup", "MAL-2026-20623", "2.0.0 2.1.0 2.0.0-alpha.0"],
+	["npm", "csc-l402-mcp", "MAL-2026-20969", "all"],
+	["npm", "csc-mcp-web-relay", "MAL-2026-20970", "all"],
+	["npm", "cursorparserfruit", "MAL-2025-192625", "all"],
+	["npm", "dowload_ebok_a_sally_lockhart_mystery_1_the_ruby_in_the_smoke_by_philip_pullman_mb9cv", "MAL-2026-19673", "all"],
+	["npm", "dowload_ebok_les_heritiers_by_pierre_bourdieu_jean_claude_passeron_7aha3", "MAL-2026-19792", "all"],
+	["npm", "dowload_ebok_oranges_by_john_mcphee_6dfq3", "MAL-2026-19539", "all"],
+	["npm", "dowload_ebok_the_agent_runner_by_simon_conway_70ch1", "MAL-2026-19602", "all"],
+	["npm", "ersagent-frontend", "MAL-2026-1726", "9.5.5"],
+	["npm", "extension-dropcursor", "MAL-2024-9618", "213.21.24"],
+	["npm", "extension-gapcursor", "MAL-2024-9620", "213.21.24"],
+	["npm", "fulfillment-cuprum-auth-widget", "MAL-2026-16176", "all"],
+	["npm", "gadgethumans-mcp", "MAL-2026-21624", "1.0.11 1.0.15"],
+	["npm", "gate-local-mcp", "MAL-2026-21078", "1.19.2 1.19.1"],
+	["npm", "gemini-computer-use", "MAL-2026-16355", "all"],
+	["npm", "glbl-agent", "MAL-2026-20601", "all"],
+	["npm", "helper-agent", "MAL-2026-19224", "all"],
+	["npm", "here_to_watch_dungeons_and_dragons_honor_among_thieves_fullmovies_online_streaming_a", "MAL-2026-21474", "all"],
+	["npm", "here_to_watch_dungeons_and_dragons_honor_among_thieves_fullmovies_online_streaming_b", "MAL-2026-21475", "all"],
+	["npm", "here_to_watch_dungeons_and_dragons_honor_among_thieves_fullmovies_online_streaming_c", "MAL-2026-21476", "all"],
+	["npm", "here_to_watch_dungeons_and_dragons_honor_among_thieves_fullmovies_online_streaming_d", "MAL-2026-21477", "all"],
+	["npm", "here_to_watch_dungeons_and_dragons_honor_among_thieves_fullmovies_online_streaming_e", "MAL-2026-21478", "all"],
+	["npm", "here_to_watch_dungeons_and_dragons_honor_among_thieves_fullmovies_online_streaming_f", "MAL-2026-21479", "all"],
+	["npm", "here_to_watch_the_quest_for_tom_sawyers_gold_fullmovies_online_streaming", "MAL-2026-21311", "all"],
+	["npm", "hoppscotch-agent", "MAL-2026-150", "all"],
+	["npm", "inadequate_earwig_magenta-66", "MAL-2026-18611", "3.4.3"],
+	["npm", "itchy_gecko_magenta-98", "MAL-2026-18613", "2.3.4"],
+	["npm", "karma365-mcp", "MAL-2026-19235", "2.1.0"],
+	["npm", "kiki-agent", "MAL-2026-21076", "0.6.2 0.7.0"],
+	["npm", "kiki-agent-lite", "MAL-2026-21077", "0.6.2 0.7.0"],
+	["npm", "lifetime-agent", "MAL-2024-2610", "1.73.3 1.0.0"],
+	["npm", "mcp-consultasdeveiculos", "MAL-2026-20577", "0.0.1"],
+	["npm", "mcp-contract-tester", "MAL-2026-19082", "all"],
+	["npm", "mcp-crypto-timestamp-notary", "MAL-2026-20972", "all"],
+	["npm", "mcp-deterministic-simplex-solver", "MAL-2026-20973", "all"],
+	["npm", "mcp-domain-preflight-guard", "MAL-2026-20974", "all"],
+	["npm", "mcp-nostr-dvm-verifier", "MAL-2026-20975", "all"],
+	["npm", "mcp-ogc-geospatial-oracle", "MAL-2026-20976", "all"],
+	["npm", "mcp-strict-payload-validator", "MAL-2026-20977", "all"],
+	["npm", "mcp-telecom-resource-schema", "MAL-2026-20978", "all"],
+	["npm", "mem0-mcp-server", "MAL-2026-20011", "all"],
+	["npm", "mikuhost-agent", "MAL-2026-19970", "all"],
+	["npm", "mrnima-openai-chatgpt-bot", "MAL-2026-20155", "all"],
+	["npm", "oc-agent-toolbar-module-client", "MAL-2026-20381", "all"],
+	["npm", "remote-harness-mcp", "MAL-2026-20962", "all"],
+	["npm", "tnl-agent", "MAL-2026-20882", "all"],
+	["npm", "tzero-mcp", "MAL-2026-20659", "12.3.0"],
+	["npm", "updated-watch-pathan-fullmovies-online-hd2", "MAL-2026-21399", "all"],
+	["npm", "vamp-mcp", "MAL-2026-20061", "0.2.4 0.2.3 0.2.5"],
+	["npm", "w-a-t-ch-thesuperm-ariob-rosm-ovie-2023-fullm-ov-ie-o-n-l-i-n-e", "MAL-2026-21553", "all"],
+	["npm", "watch_the_quest_for_tom_sawyers_gold_fullmovies_free_streamings_at_home_nydhk", "MAL-2026-21406", "all"],
+	["npm", "where-to-watch-the-quest-for-tom-sawyers-gold-online-2023-fullmovies-downlad", "MAL-2026-21409", "all"],
+];
+
 // Packages, by "ecosystem:name". `versions` is "all" when every version is
 // unsafe (including a copy that looks harmless), or the versions that were
 // malware.
@@ -175,6 +278,7 @@ const listedPackage = (ref, versions, kind) =>
 		? { versions: "all", what: `${kind} listed as malware`, source: `OSV ${ref}` }
 		: { versions: versions.split(" "), what: `${kind} with versions listed as malware`, source: `OSV ${ref}` };
 export const KNOWN_PACKAGES = {
+	...Object.fromEntries(OSV_SINCE.map(([ecosystem, name, ref, versions]) => [`${ecosystem}:${name}`, listedPackage(ref, versions, "a package")])),
 	...Object.fromEntries(OSV_MALWARE.map(([ecosystem, name, ref, versions]) => [`${ecosystem}:${name}`, listedPackage(ref, versions, versions === "all" ? "an MCP server" : "an MCP package")])),
 	"npm:postmark-mcp": {
 		versions: "all",
@@ -234,7 +338,7 @@ const GLASSWORM = {
 // each, so a listing for one doesn't apply to the other.
 export const OPEN_VSX_EDITORS = ["VSCodium", "Cursor", "Windsurf", "Kiro"];
 const MICROSOFT_EDITORS = ["VS Code", "VS Code Insiders"];
-// Extensions OSV.dev lists as malware, as of November 2, 2026: ID, the
+// Extensions OSV.dev lists as malware, as of KNOWN_AS_OF: ID, the
 // marketplace it names, the listing, and the versions it names or "all".
 const OSV_EXTENSIONS = [
 	["azurecdninfo.edrtester", "microsoft", "MAL-2026-16010", "1.0.4"],
@@ -540,6 +644,26 @@ export const OFFICIAL_MCP_PACKAGES = [
 	"@google/gemini-cli",
 ];
 export const OFFICIAL_PYPI_MCP = ["mcp-server-fetch", "mcp-server-git", "mcp-server-time", "mcp"];
+
+// Installers that vendors publish to be piped into a shell, as host and
+// path. An instruction file that names one of these over https is reported
+// at a lower level than a download from anywhere else.
+export const VENDOR_INSTALLERS = [
+	/^astral\.sh\/(?:uv|ruff)\/(?:[\w.-]{1,40}\/)?install\.sh$/,
+	/^sh\.rustup\.rs\/?$/,
+	/^bun\.(?:sh|com)\/install$/,
+	/^deno\.land\/install\.sh$/,
+	/^get\.docker\.com\/?$/,
+	/^raw\.githubusercontent\.com\/Homebrew\/install\/(?:HEAD|master)\/install\.sh$/,
+	/^raw\.githubusercontent\.com\/nvm-sh\/nvm\/v\d{1,3}(?:\.\d{1,3}){2}\/install\.sh$/,
+	/^get\.pnpm\.io\/install\.sh$/,
+	/^fnm\.vercel\.app\/install$/,
+	/^install\.python-poetry\.org\/?$/,
+	/^mise\.run\/?$/,
+	/^claude\.ai\/install\.sh$/,
+	/^get\.volta\.sh\/?$/,
+	/^pyenv\.run\/?$/,
+];
 
 // Versions in the order semver gives them: numbers part by part, and a
 // pre-release such as 2.0.0-beta.1 before its release. Build data after +

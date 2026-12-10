@@ -5,8 +5,15 @@ A release of `@misconfig/cli` is packed by GitHub Actions from a tagged commit o
 ## Make a release
 
 1. On a branch named `release-` and the version, set the version in `package.json`, write its section at the top of `CHANGELOG.md`, and update the version the README and the example workflows name. `node --test` fails until they agree. Each push to the branch runs the tests and a rehearsal, which packs the archive and tries it on every system.
-2. Merge the branch into `main`.
-3. Tag the merged commit with `v` and the version, and push the tag.
+2. On the same branch, bring the list of known malware up to date and review what it adds:
+
+   ```sh
+   node .github/scripts/update-known.mjs
+   ```
+
+   It writes the listings misconfig.ai has published since the last release into `engine/known.js` and sets the list's day. A tag whose list is more than a week old isn't released.
+3. Merge the branch into `main`.
+4. Tag the merged commit with `v` and the version, and push the tag.
 
    ```sh
    git tag v1.5.0
@@ -14,8 +21,8 @@ A release of `@misconfig/cli` is packed by GitHub Actions from a tagged commit o
    ```
 
    [The release workflow](../.github/workflows/release.yml) checks that the tag matches `package.json` and is on `main`. It runs the tests, packs the archive, and installs and runs that archive on Linux, macOS and Windows with Node.js 18 and 24. Then it stages the archive on npm with its provenance, and drafts a GitHub release with the archive attached.
-4. On npmjs.com, open the staged packages, check the staged version and approve it. `npm stage list @misconfig/cli` and `npm stage approve` with the ID it shows do the same from a terminal. npm checks a staged release itself first, which takes a few minutes, and `npm stage approve` says so until it's done. Until you approve, npm installs the version it did before.
-5. Publish the draft release on GitHub.
+5. On npmjs.com, open the staged packages, check the staged version and approve it. `npm stage list @misconfig/cli` and `npm stage approve` with the ID it shows do the same from a terminal. npm checks a staged release itself first, which takes a few minutes, and `npm stage approve` says so until it's done. Until you approve, npm installs the version it did before.
+6. Publish the draft release on GitHub. Until it's published, people who watch the repository's releases aren't told.
 
 To take a staged release back, reject it on npm instead of approving it.
 

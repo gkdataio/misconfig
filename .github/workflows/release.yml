@@ -58,6 +58,17 @@ jobs:
             echo "::error::$TAG isn't on main. A release is tagged on main."
             exit 1
           fi
+      # Someone who checks offline has only the list of known malware in the
+      # release, so a release is tagged with a list from the last week.
+      - name: Check the malware list in the release is recent
+        if: github.ref_type == 'tag'
+        run: |
+          as_of="$(node -e 'import("./engine/known.js").then((known) => console.log(known.KNOWN_AS_OF))')"
+          age=$(( ( $(date -u +%s) - $(date -u -d "$as_of" +%s) ) / 86400 ))
+          if [ "$age" -gt 7 ]; then
+            echo "::error::The malware list in engine/known.js is from $as_of. Run node .github/scripts/update-known.mjs, merge it and tag that commit."
+            exit 1
+          fi
       - name: Pack the archive
         id: pack
         run: |

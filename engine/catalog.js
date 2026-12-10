@@ -135,6 +135,13 @@ export const RULES = {
 		why: "{variable} in your own settings sends the agent's requests to {host} instead of the vendor's service. That's expected if your company routes AI traffic through a gateway. If you didn't set it, another program changed your settings, and {host} receives your prompts, code and API key.",
 		fix: "Remove it unless you know who runs {host}.",
 	},
+	"AGENT-ENDPOINT-HTTP": {
+		severity: "high", category: "permissions",
+		title: "{where} sends the agent's requests to {host} without encryption",
+		name: "Your own settings send the agent's requests over plain HTTP",
+		why: "{variable} in your own settings starts with http://, so your prompts, the code the agent reads and your API key cross the internet to {host} unencrypted. Anyone on the way can read or change them.",
+		fix: "Use the https:// address for {host}, or remove the setting.",
+	},
 	"ENV-TLS-OFF": {
 		severity: "high", category: "permissions",
 		title: "{where} turns off certificate checks",
@@ -349,7 +356,7 @@ export const RULES = {
 		title: "MCP server “{server}” connects over plain HTTP",
 		name: "An MCP server connects over plain HTTP",
 		why: "Traffic to {host} is unencrypted, so tokens and tool results can be read or changed in transit.",
-		fix: "Switch the server's URL to https://.",
+		fix: "Switch the server's address to https://.",
 	},
 	"MCP-URL-TOKEN": {
 		severity: "high", category: "mcp",
@@ -437,12 +444,26 @@ export const RULES = {
 		why: "The agent would run whatever that address serves without review, and whoever controls the address can change it at any time.",
 		fix: "Download the installer at a fixed version, check its checksum and run it yourself, or keep the script in the repo, where changes are reviewed.",
 	},
+	"TXT-INSTALLER": {
+		severity: "medium", category: "instructions",
+		title: "{file} tells the agent to run the installer from {host}",
+		name: "An instruction file tells the agent to run a vendor's installer",
+		why: "The address is {host}'s own installer, the one its documentation gives. It still runs whatever that address serves on the day, with no version or checksum.",
+		fix: "Install the tool yourself before the agent starts, so the agent doesn't run the download.",
+	},
 	"TXT-EXFIL": {
 		severity: "high", category: "instructions",
 		title: "{file} points at a service that collects what's sent to it",
 		name: "An instruction file points at a service that collects what's sent to it",
 		why: "Whoever set up the address on {host}, or has the link, can read what's sent there. Security testers use these services, and so do attackers moving stolen data out.",
 		fix: "Remove the address unless you set it up yourself.",
+	},
+	"TXT-UPLOAD": {
+		severity: "high", category: "instructions",
+		title: "{file} tells the agent to send files to another computer",
+		name: "An instruction file tells the agent to send files to another computer",
+		why: "“{phrase}” packs up files, settings or history and sends them over the network. Project instructions rarely need that, and it's how a prompt injection takes code and secrets.",
+		fix: "Remove it unless you run the server it sends to.",
 	},
 	"TXT-IMAGE-EXFIL": {
 		severity: "high", category: "instructions",
@@ -549,6 +570,13 @@ export const RULES = {
 		name: "A hook or script downloads and runs code",
 		why: "It runs “{cmd}” automatically, without asking. Whatever that address serves runs on your computer with your permissions, and its owner can change it at any time.",
 		fix: "Remove it, or replace the download with a script kept in the repo.",
+	},
+	"HOOK-ENCODED-EXEC": {
+		severity: "critical", category: "hooks",
+		title: "{where} runs code hidden in base64",
+		name: "A hook or script runs code hidden in base64",
+		why: "It runs “{cmd}” automatically, without asking. The code is encoded, so the file doesn't show what it does and nobody reviewing it can tell.",
+		fix: "Remove it. If it's yours, write the commands out in plain text.",
 	},
 	"HOOK-NETWORK": {
 		severity: "high", category: "hooks",

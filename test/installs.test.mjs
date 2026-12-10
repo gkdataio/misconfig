@@ -1216,14 +1216,12 @@ test("the command adds today's list from misconfig.ai, and checks without it whe
 		const found = result.findings.find((f) => f.id === "PKG-MALICIOUS");
 		assert.equal(found?.why, "acme-billing-mcp is a package listed as malware. Source: OSV MAL-2026-30001.");
 		assert.deepEqual(result.knownMalware, { asOf: "2026-11-05T06:23:00Z", from: "misconfig.ai" });
-		// One request, saying only which command and kind of system is asking.
+		// One request, which names the command and says nothing of its version
+		// or this computer.
 		assert.deepEqual(stub.requests.map((r) => `${r.method} ${r.url}`), ["GET /api/known"]);
-		assert.match(stub.requests[0].headers["user-agent"], /^misconfig-cli\/\d+\.\d+\.\d+ \((?:mac|windows|linux)\)$/);
+		assert.equal(stub.requests[0].headers["user-agent"], "misconfig-cli");
 		assert.equal(stub.requests[0].body, "");
 		assert.equal(stub.requests[0].headers.dnt, undefined);
-		// Asked not to be counted.
-		await run(["--json", "--project-only"], { env: { MISCONFIG_OFFLINE: "", MISCONFIG_URL: stub.url, DO_NOT_TRACK: "1" } });
-		assert.equal(stub.requests.at(-1).headers.dnt, "1");
 		// The report says which list it used.
 		const text = await run(["--project-only"], { env: { MISCONFIG_OFFLINE: "", MISCONFIG_URL: stub.url } });
 		assert.match(text.stdout, /Known\s+malware\s+as\s+of\s+November\s+5,\s+2026\./);
@@ -1231,7 +1229,7 @@ test("the command adds today's list from misconfig.ai, and checks without it whe
 		const before = stub.requests.length;
 		const offline = await run(["--project-only", "--offline"], { env: { MISCONFIG_OFFLINE: "", MISCONFIG_URL: stub.url } });
 		assert.equal(stub.requests.length, before);
-		assert.match(offline.stdout, /Known\s+malware\s+as\s+of\s+November\s+2,\s+2026,\s+the\s+list\s+in\s+this\s+release\./);
+		assert.match(offline.stdout, /Known\s+malware\s+as\s+of\s+[A-Z][a-z]+\s+\d{1,2},\s+\d{4},\s+the\s+list\s+in\s+this\s+release\./);
 	} finally {
 		await stub.close();
 		await writeFile(mcp, original);
