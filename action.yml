@@ -1,5 +1,5 @@
-name: misconfig
-description: Check the files that control AI coding agents in a repository, such as Claude Code, Codex, Cursor and Copilot settings, for risky settings and known malware.
+name: misconfig AI agent check
+description: Check a repository's AI coding agent settings (Claude Code, Codex, Cursor, Copilot) for risky settings and known malware.
 author: GK Data LLC
 
 branding:

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.1
+
+- The GitHub Action is named misconfig AI agent check, the name it's listed under on GitHub Marketplace. A workflow uses it as before, as `gkdataio/misconfig` at a tag or commit.
+- `--fix` names `--explain` as the command that lists what's left with its fix. 1.7.0 named the plain command, whose report no longer shows fixes.
+- The README shows the action's step near the top.
+
 ## 1.7.0
 
 - The report is short. Each finding is one line with where it is, and the grade comes right below the list. `--explain` adds why each finding matters, its fix, its rule and the ID to accept its risk with, as well as what each file tells your agents.

@@ -1,6 +1,6 @@
 {
 	"name": "@misconfig/cli",
-	"version": "1.7.0",
+	"version": "1.7.1",
 	"description": "Check AI agent settings for risks and known malware, and fix what has one right answer. Review changes since your last scan and keep a local history of approvals and accepted risks.",
 	"keywords": [
 		"claude-code",
