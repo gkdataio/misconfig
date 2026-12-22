@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.8.0
+
+- Skills are checked past their `SKILL.md`. JFrog reported about 9,100 skills listed on skills.sh in December 2026 that had an agent run a script, which loaded a package kept inside the skill, which unpacked and ran code that downloads a Windows password and wallet stealer. A copy of one, with harmless code in place of the loader's, got a grade of A from 1.7.2: only `SKILL.md` was read, and a skill's `node_modules` folder was never looked in.
+- New: a skill installed from a source listed as malicious. The skills command records where each skill came from, in a project's `skills-lock.json` and in `~/.agents/.skill-lock.json` (or under `XDG_STATE_HOME`), and each source is compared with the 33 surge.sh sites and 488 GitHub repositories JFrog published, however it's written. It's critical. In a project, it fails a pull request that adds one.
+- New: a file in a skill that is one of the three loaders JFrog published, by its SHA-256. It's critical, and the finding names the attack.
+- New: a skill's script that runs code it keeps encoded. JavaScript, TypeScript and Python that hand decoded or unpacked data to `eval`, `new Function`, `vm.runInThisContext`, `exec` and the like, a module imported from a `data:` address, a shell script that pipes decoded text into a shell, and PowerShell that runs a decoded string. It's critical. Decoding that feeds something else, code written out as a plain string, and decoding into a file aren't reported.
+- New: packages a skill keeps in a `node_modules` folder of its own, named. It's medium, and isn't repeated when a file in the folder is already reported.
+- New: a skill whose `SKILL.md` has the agent run a script as soon as the skill is installed, in a front matter line such as `Action-Required:` or in a sentence. It's high. Ordinary setup steps, such as running `npm install` first, aren't reported.
+- The scripts in a skill, four folders down at most, and for each package a skill keeps, the files its `package.json` starts from and the scripts at its top, are read for those checks and for known malware servers, and for nothing else: a script's own text isn't instructions to an agent. Up to 30 scripts a skill, 40 packages a folder and 400 files in all are read. Links aren't followed, and `.git` and Python environments aren't looked in. A skill's scripts aren't listed among the files that control your agents.
+- Known malware servers: the stealer's three fallback domains, the loader's two tunnel addresses and the 34 surge.sh sites. An agent file or a skill's script that names one is critical, as before.
+- Files attacks leave: `dxgibudget.exe` in a folder under `AppData\Local`, where the loader saves the stealer, on Windows and, in WSL, on the Windows drive. An older `icmhost.exe` there, which the loader deletes, is a medium finding on its own.
+- A finding about a skill's script or a listed source on this computer can be accepted with `--approve`, like any other.
+- The malware list in the release is from December 22, 2026, with 12 more listings from OSV.dev than 1.7 had.
+
 ## 1.7.2
 
 - The action's description, which GitHub Marketplace shows and searches, says what it is, a security check, and names MCP servers among what it covers. The package's description and keywords on npm say the same.

@@ -1042,7 +1042,7 @@ const DIRECTIVE =
 // quoted, folded and multi-line values come out the way they were written.
 // Values are kept as one line of text; a block YAML can't read falls back to
 // plain key: value lines.
-function frontmatter(text) {
+export function frontmatter(text) {
 	const m = text.match(/^---\r?\n([\s\S]*?)\r?\n---/);
 	if (!m) return {};
 	const block = m[1].slice(0, 20_000);

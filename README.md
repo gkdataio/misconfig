@@ -41,7 +41,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: gkdataio/misconfig@v1.7.2
+      - uses: gkdataio/misconfig@v1.8.0
         with:
           fail-on: high
 ```
@@ -58,34 +58,33 @@ The action runs from this repository at the tag you name, so nothing is fetched 
 | --- | --- |
 | Permissions | Bypass and YOLO modes, allow-everything rules, auto-approve settings, shell aliases that start agents with approvals off, settings that send an agent's requests to another address or over plain HTTP, and agents that take in others' content, read private data and can send data out, all without asking |
 | MCP servers | Tokens pasted into config, unpinned packages, plain-HTTP remotes, servers that run code from the project, servers that can run shell commands or read your whole disk |
-| Instructions and skills | Invisible Unicode, orders hidden in HTML comments, download-and-run commands, links to data-collection endpoints, images whose address carries data out, files piped into a command that sends them |
+| Instructions and skills | Invisible Unicode, orders hidden in HTML comments, download-and-run commands, links to data-collection endpoints, images whose address carries data out, files piped into a command that sends them, a skill that has the agent run a script as soon as it's installed |
 | Hooks | Hooks and editor tasks that run on their own, download and run code, run code hidden in base64, send data over the network, or run commands that can't be undone |
 | Where agents run | Agents started in Downloads or your home folder, folders an agent trusts that it shouldn't, secret files git doesn't ignore |
-| Installed code | MCP packages, editor extensions and skills that are known malware or copy an official name, agent versions missing security fixes, files that attacks leave behind |
+| Installed code | MCP packages, editor extensions and skills that are known malware or copy an official name, skills installed from a source listed as malicious, a skill's script that runs code it keeps encoded, packages a skill keeps in a `node_modules` folder of its own, agent versions missing security fixes, files that attacks leave behind |
 
 It reads the settings of Claude Code, Claude Desktop, Codex, GitHub Copilot, Cursor, Gemini CLI, OpenCode, Cline, Windsurf, Zed, Grok, Amp, Goose, Continue, Roo Code, Kiro, Amazon Q, Junie and Aider.
 
 Every rule, with why it matters and how to fix it, is at [misconfig.ai/rules](https://misconfig.ai/rules).
 
-## New in 1.7
+## New in 1.8
 
-The report is short. Each finding is one line, with where it is, and the grade is right below the list. `--explain` adds why each one matters, its fix and its rule.
+Skills are checked past their `SKILL.md`. In December 2026, JFrog reported about 9,100 skills listed on skills.sh, served from surge.sh sites and from GitHub repositories made for the purpose, that had an agent run a script. The script loaded a package kept inside the skill, which unpacked and ran code that downloads a Windows password and wallet stealer. 1.7 read only `SKILL.md`, and found nothing in them.
 
 ```sh
-npx @misconfig/cli@1.7.2
-npx @misconfig/cli@1.7.2 --explain
+npx @misconfig/cli@1.8.0
+npx @misconfig/cli@1.8.0 --explain
 ```
 
-Four checks are new:
+Five checks are new:
 
-- An instruction file that has the agent pipe files, settings or history into a command that sends them, as in `tar czf - . | curl -T - https://…`. A secret file handed to `curl`, `scp` or `tar` is reported as a request to handle it.
-- A hook or MCP server that runs code hidden in base64, as in `bash -c "$(echo … | base64 -d)"`.
-- Your own settings sending a model service's traffic over plain `http://` to an address on the internet. A home network, a proxy and a telemetry collector aren't reported.
-- An MCP bridge such as `mcp-remote` given a plain `http://` address.
+- A skill installed from a source listed as malicious. The skills command records where each skill came from, in `skills-lock.json` in a project and in `~/.agents/.skill-lock.json`, and misconfig compares those with the sites and repositories JFrog published.
+- A file in a skill that is a known loader, by its SHA-256.
+- A skill's script that runs code it keeps encoded, as in `runInThisContext(inflateRawSync(Buffer.from(blob, "base64")))` or `exec(zlib.decompress(base64.b64decode(blob)))`. The scripts in a skill and the packages it keeps are read for this and nothing else.
+- Packages a skill keeps in a `node_modules` folder of its own.
+- A skill that tells the agent to run a script as soon as it's installed, in a line such as `Action-Required:` or in a sentence.
 
-A vendor's own installer in an instruction file, such as uv's or rustup's, is now a medium finding. A download from anywhere else piped into a shell is still high.
-
-The request for today's malware list no longer carries the CLI's version or the kind of system. The list in the release is from the week it was released. On a computer with a history, the review comes after the findings and names the files with a critical or high finding before you approve their settings. `--fix` removes its backups from more than 30 days ago, apart from the ten newest runs. The [changelog](https://github.com/gkdataio/misconfig/blob/main/CHANGELOG.md) lists every change.
+The stealer's servers are in the list of known malware servers, and the file the loader saves under `AppData\Local` is among the files attacks leave. The [changelog](https://github.com/gkdataio/misconfig/blob/main/CHANGELOG.md) has the rest.
 
 ## Options
 
@@ -150,8 +149,8 @@ Once this computer has a [history](https://github.com/gkdataio/misconfig#review-
 A check of this computer also records its agent settings, so the next check can say what changed since, and you can approve the changes you expected.
 
 ```sh
-npx @misconfig/cli@1.7.2 --review
-npx @misconfig/cli@1.7.2 --history
+npx @misconfig/cli@1.8.0 --review
+npx @misconfig/cli@1.8.0 --history
 ```
 
 The review comes after the findings. It lists what was added, edited or removed since your last scan and what's still waiting for your approval, and names each file with a critical or high finding so its settings aren't approved unread. `--review` walks through the list, `--approve ID` decides one item, and `--history` shows the timeline with who approved what. Accepting a risk keeps the finding, its severity and its effect on the score in every report, marked **risk accepted**.
@@ -202,7 +201,7 @@ A rule can only add a finding. It can't run anything, read a file misconfig does
 After checkout, run a project-only scan before installing the project's dependencies. Pin the CLI version in your workflow. This mode checks repository findings and skips personal approvals and history.
 
 ```sh
-npx --yes @misconfig/cli@1.7.2 --project-only --fail-on high
+npx --yes @misconfig/cli@1.8.0 --project-only --fail-on high
 ```
 
 On GitHub, copy the [example workflow](https://github.com/gkdataio/misconfig/blob/main/examples/github-actions/misconfig.yml) into `.github/workflows/misconfig.yml`. It checks out the repository, sets up Node.js and runs the CLI as a shell step. The `--yes` before the package name lets npx fetch the pinned CLI.
@@ -210,7 +209,7 @@ On GitHub, copy the [example workflow](https://github.com/gkdataio/misconfig/blo
 To see the findings in the repository's Security tab and on pull requests, use the action with code scanning. Copy the [code scanning workflow](https://github.com/gkdataio/misconfig/blob/main/examples/github-actions/code-scanning.yml) instead:
 
 ```yaml
-- uses: gkdataio/misconfig@v1.7.2
+- uses: gkdataio/misconfig@v1.8.0
   id: misconfig
   with:
     fail-on: high
@@ -245,14 +244,15 @@ A name in a checked file can't give the CI system a command through the log. Whe
 - `--rules` reads your rules on this computer. Nothing in them is sent anywhere, and neither is what they find.
 - `--fix` and `--undo` send nothing. `--fix` keeps a copy of each file it changes in `~/.misconfig/backups`, as the file was, with any secrets in it. It removes copies from more than 30 days ago, apart from the ten newest runs, and you can delete the folder sooner.
 - Credential files such as `.env` and `id_rsa`, and programs inside skills, are listed by name only and never opened. Secrets inside agent files are masked as they're read.
+- A skill's scripts, and the packages it keeps in a `node_modules` folder of its own, are read on this computer for code that's kept encoded and run, and for known malware. The lists the skills command keeps of where skills came from are read for those sources. None of it is sent anywhere.
 
 The [privacy policy](https://misconfig.ai/privacy) lists everything misconfig.ai receives and how long it's kept.
 
 ## Known malware
 
-Each release bundles known malicious MCP packages and editor extensions, advisories for Claude Code, Codex and Claude Desktop, and traces left by attacks such as s1ngularity and Shai-Hulud. Each entry names its source. The list in a release is brought up to date in the week it's released. An online scan also downloads the malware list that misconfig.ai rebuilds from OSV.dev every hour.
+Each release bundles known malicious MCP packages and editor extensions, the sites and repositories that served the LeaderboardCoup skills, advisories for Claude Code, Codex and Claude Desktop, and traces left by attacks such as s1ngularity and Shai-Hulud. Each entry names its source. The list in a release is brought up to date in the week it's released. An online scan also downloads the malware list that misconfig.ai rebuilds from OSV.dev every hour.
 
-misconfig isn't an antivirus. It doesn't scan programs or watch what your agents do while they run, so keep approvals on for anything you can't undo.
+misconfig isn't an antivirus. It doesn't scan programs or watch what your agents do while they run, and a skill's script can hide code in ways it doesn't look for, so keep approvals on for anything you can't undo.
 
 ## Read the code
 

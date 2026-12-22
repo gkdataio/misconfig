@@ -125,11 +125,27 @@ const SKILL_MD = /(^|\/)SKILL\.md$/i;
 // Archives count too: what's inside can't be read either.
 export const SKILL_PROGRAM = /\.(?:exe|dll|so(?:\.\d+)*|dylib|node|bin|pkg|dmg|msi|msix|deb|rpm|jar|scr|apk|appimage|wasm|zip|7z|rar|tar|tgz|gz|xz|bz2)$|\.app\//i;
 
+// Scripts in a skill folder, and the code of packages a skill keeps in a
+// node_modules folder of its own. The command reads these for one thing,
+// code that's kept encoded and run, and for known malware. A script's own
+// text isn't instructions to an agent, so nothing else is checked in it.
+export const SKILL_SCRIPT = /\.(?:[cm]?[jt]sx?|py|sh|bash|zsh|ps1|psm1|bat|cmd)$/i;
+export const isSkillCode = (relPath) => {
+	const path = visibleName(relPath);
+	return IN_SKILL.test(path) && !SKILL_MD.test(path) && SKILL_SCRIPT.test(path);
+};
+// The skill a file belongs to: its folder, its name and the file's path
+// inside it. Null for a file that isn't in a skill.
+export const skillOf = (relPath) => {
+	const m = IN_SKILL.test(relPath) ? relPath.match(/^(.*?\/skills\/([^/]+))\/(.+)$/i) : null;
+	return m ? { dir: m[1], name: m[2], inside: m[3] } : null;
+};
+
 // A folder inside a skill that's worth looking in. Folders that are skipped
 // elsewhere, such as bin and dist, are looked in there, since that's where a
 // skill would keep a program. Package installs and version control never
 // are: they can hold tens of thousands of files.
-const HEAVY_DIRS = new Set(["node_modules", ".git", ".hg", ".svn", ".venv", "venv", "__pycache__", ".pnpm-store", ".yarn", ".npm", ".cargo", ".rustup", ".m2", ".nuget", ".gradle", ".terraform"]);
+export const HEAVY_DIRS = new Set(["node_modules", ".git", ".hg", ".svn", ".venv", "venv", "__pycache__", ".pnpm-store", ".yarn", ".npm", ".cargo", ".rustup", ".m2", ".nuget", ".gradle", ".terraform"]);
 export const insideSkill = (relDir) => IN_SKILL.test(visibleName(`${relDir}/x`)) && !HEAVY_DIRS.has(relDir.split("/").pop());
 
 export function classifyPath(rawPath, { looseMarkdown = false } = {}) {

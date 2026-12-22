@@ -1,6 +1,6 @@
 {
 	"name": "@misconfig/cli",
-	"version": "1.7.2",
+	"version": "1.8.0",
 	"description": "Security check for AI coding agent settings: Claude Code, Codex, Cursor, Copilot and MCP servers. Finds risky settings and known malware, and fixes what has one right answer.",
 	"keywords": [
 		"claude-code",

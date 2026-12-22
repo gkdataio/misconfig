@@ -6,9 +6,9 @@ import { parseJSONC, parseTOML, parseYAML, parseCodexRules } from "./parse.js";
 import { namedInstructions, NAMING_SETTINGS } from "./named.js";
 import { RULES, CATEGORIES } from "./catalog.js";
 import { TEMPLATES, holds, readers } from "./templates.js";
-import { explainFile, agentLines, hiddenComments, hiddenTags, hiddenZeroWidth, fenceAt, inCodeSpan, CAN_IMPORT, scopeOf, HOOK_EVENTS, anthropicMarketplace, marketplaceSource } from "./explain.js";
+import { explainFile, agentLines, hiddenComments, hiddenTags, hiddenZeroWidth, fenceAt, inCodeSpan, frontmatter, CAN_IMPORT, scopeOf, HOOK_EVENTS, anthropicMarketplace, marketplaceSource } from "./explain.js";
 import { ignoreRules, isIgnored, globMatch } from "./glob.js";
-import { HOME_MARKERS, DOWNLOADS_LIKE, TOOL_ROOT, visibleName } from "./paths.js";
+import { HOME_MARKERS, DOWNLOADS_LIKE, TOOL_ROOT, visibleName, isSkillCode, skillOf } from "./paths.js";
 import { findDangerFlag, trimWord, programName, COMMAND_BREAK } from "./flags.js";
 import {
 	KNOWN_PACKAGES,
@@ -19,6 +19,8 @@ import {
 	SHELL_TRACES,
 	WORKFLOW_TRACES,
 	KNOWN_BAD_HOSTS,
+	KNOWN_SKILL_SOURCES,
+	KNOWN_FILES,
 	OFFICIAL_MCP_PACKAGES,
 	OFFICIAL_PYPI_MCP,
 	VENDOR_INSTALLERS,
@@ -31,7 +33,7 @@ import {
 
 export { findDangerFlag };
 
-export const RULESET_VERSION = "2026.12.09";
+export const RULESET_VERSION = "2026.12.22";
 
 const WEIGHT = { critical: 30, high: 15, medium: 6, low: 2, info: 0 };
 const SEVERITIES = ["critical", "high", "medium", "low", "info"];
@@ -457,11 +459,13 @@ export function analyze(input, { rules = [] } = {}) {
 			f.failed = true;
 		}
 	};
-	for (const f of ctx.files) if (f.content) guard(f, () => collectMcpServers(ctx, f));
+	// A skill's scripts are read for checkSkillCode alone: they define no
+	// servers, and a company's rules are about settings.
+	for (const f of ctx.files) if (f.content && !f.code) guard(f, () => collectMcpServers(ctx, f));
 	for (const f of ctx.files) if (f.content) guard(f, () => checkFile(ctx, f));
 	// After the built-in checks of every file, so a rule that trips on a file
 	// can't cost one of their findings.
-	if (rules.length) for (const f of ctx.files) if (f.content) guard(f, () => checkTemplates(ctx, f, rules));
+	if (rules.length) for (const f of ctx.files) if (f.content && !f.code) guard(f, () => checkTemplates(ctx, f, rules));
 	for (const f of ctx.files) {
 		if (f.content && f.kind && (f.failed || (/\.(jsonc?|toml)$/i.test(f.path) && parsed(f) == null))) add(ctx, "WS-UNPARSED", { file: f });
 	}
@@ -495,6 +499,8 @@ export function analyze(input, { rules = [] } = {}) {
 	checkLocked(ctx);
 	checkTraces(ctx);
 	checkSkillPrograms(ctx);
+	checkSkillModules(ctx);
+	checkSkillSources(ctx);
 	checkPluginCode(ctx);
 	checkAutorun(ctx);
 	checkNamed(ctx);
@@ -604,7 +610,8 @@ function checkAttackPaths(ctx) {
 
 function checkFile(ctx, f) {
 	const p = f.path;
-	if (/(^|\/)(\.claude\/settings(\.local)?\.json|managed-settings(\.d\/[^/]+)?\.json)$/i.test(p)) checkClaudeSettings(ctx, f);
+	if (f.code) checkSkillCode(ctx, f);
+	else if (/(^|\/)(\.claude\/settings(\.local)?\.json|managed-settings(\.d\/[^/]+)?\.json)$/i.test(p)) checkClaudeSettings(ctx, f);
 	else if (/(^|\/)\.claude\/plugins\/.+\/hooks\/hooks\.json$/i.test(p) || f.role === "claude-hooks") checkClaudeHooks(ctx, f, hooksOf(parsed(f)));
 	else if (/(^|\/)\.claude-plugin\/plugin\.json$/i.test(p)) checkClaudeHooks(ctx, f, hooksOf(parsed(f)?.hooks));
 	else if (/(^|\/)\.claude\.json$/i.test(p)) checkClaudeUserConfig(ctx, f);
@@ -643,8 +650,10 @@ function checkFile(ctx, f) {
 		add(ctx, "TXT-KNOWN-C2", { file: f, line, evidence: evidenceLine(f, line), vars: { host: bad.host, campaign: bad.campaign } });
 	}
 
+	if (f.code) return;
 	if (/(^|\/)\.claude\/hooks\//i.test(f.path)) checkHookScript(ctx, f);
 	else if (isInstructionFile(f)) checkInstructionText(ctx, f);
+	if (/(^|\/)skills\/[^/]+\/SKILL\.md$/i.test(f.path)) checkSkillOrders(ctx, f);
 }
 
 // Claude Code hooks, written as { hooks: { Event: [...] } } in hooks.json, or
@@ -684,6 +693,11 @@ function buildContext(input) {
 			// Set by the command for a plugin's hooks or MCP servers kept at a
 			// path its plugin.json names.
 			role: raw.role === "claude-hooks" || raw.role === "mcp-servers" ? raw.role : null,
+			// A script in a skill folder, or the code of a package the skill
+			// keeps, read by the command for checkSkillCode. `sha256` is of the
+			// whole file, when the command read all of it.
+			code: raw.code === true && isSkillCode(path),
+			sha256: typeof raw.sha256 === "string" && /^[a-f0-9]{64}$/.test(raw.sha256) ? raw.sha256 : null,
 		};
 		// Files past the size limit are listed as too large rather than half checked.
 		if (typeof raw.content === "string" && raw.content.length > MAX_FILE_CHARS) file.tooLarge = true;
@@ -702,14 +716,16 @@ function buildContext(input) {
 		}
 		const control = controlFor(path) ?? (file.role ? { tools: ["Claude Code"], kind: file.role === "claude-hooks" ? "Plugin hooks" : "Plugin MCP servers" } : null);
 		file.tools = control ? control.tools : file.loose ? ["Any agent started there"] : [];
-		file.kind = control ? control.kind : file.loose ? "Loose file" : null;
+		// A skill's script is named with the skill's agent, and has no kind: an
+		// agent runs it when the skill says to, and doesn't read it as settings.
+		file.kind = file.code ? null : control ? control.kind : file.loose ? "Loose file" : null;
 		files.push(file);
 	}
 	// Files that settings name as instructions, such as Gemini CLI's
 	// context.fileName, are instructions for that agent whatever their name.
 	const named = namedInstructions(files.filter((f) => f.content && NAMING_SETTINGS.some((re) => re.test(f.path))));
 	for (const f of files) {
-		if ((f.kind && !f.loose) || f.sensitive || f.listed || f.linked || !f.content) continue;
+		if ((f.kind && !f.loose) || f.sensitive || f.listed || f.linked || f.code || !f.content) continue;
 		const hit = named.find((n) => n.test(f.path));
 		if (!hit) continue;
 		f.kind = "Instructions";
@@ -742,7 +758,12 @@ function buildContext(input) {
 		installs: installsFrom(input.installs),
 		locked: lockedFrom(input.locked),
 		extensions: extensionsFrom(input.extensions),
-		traces: new Set((Array.isArray(input.traces) ? input.traces : []).filter((p) => typeof p === "string" && TRACE_PATHS.has(p))),
+		traces: new Set((Array.isArray(input.traces) ? input.traces : []).slice(0, 200).filter((p) => typeof p === "string" && isTrace(p))),
+		// What the command found about skills: the packages a skill keeps in a
+		// node_modules folder of its own, by name, and where the skills
+		// command recorded installing each skill from.
+		skillModules: skillModulesFrom(input.skillModules),
+		skillSources: skillSourcesFrom(input.skillSources),
 		packages: [],
 		homeLike: topLevel.filter((n) => HOME_MARKERS.has(n)).length >= 3,
 		// The command was run in the home folder, so it checked the agent
@@ -999,7 +1020,7 @@ function fillTemplate(text, values) {
 // paths, commands and quoted phrases. It's kept to one line, without double
 // quotes or direction marks, and cut to size, so a name in a hostile file
 // can't close misconfig's quotes or carry a sentence of its own.
-const FROM_FILES = new Set(["cmd", "decoded", "phrase", "host", "ref", "path", "dir", "command", "rule", "files", "list", "key", "server", "pkg", "skill"]);
+const FROM_FILES = new Set(["cmd", "decoded", "phrase", "host", "ref", "path", "dir", "command", "rule", "files", "list", "key", "server", "pkg", "skill", "origin", "packages"]);
 const FILE_VALUE_MAX = { key: 80, server: 40, skill: 40, pkg: 80, host: 100, folder: 80 };
 function fileValue(value, k) {
 	let text = String(value)
@@ -2578,7 +2599,11 @@ const pointsElsewhere = (text) => {
 // leave behind, checked against known.js with no network requests. With
 // --lookup, the command adds OSV.dev's answers afterwards (applyLookup).
 
-const TRACE_PATHS = new Set(TRACES.flatMap((t) => t.paths));
+// A trace's path is matched whole. A * in it is one folder, whatever its name.
+const tracePattern = (p) => new RegExp(`^${p.split("*").map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("(?!\\.{1,2}/)[^/\\u0000-\\u001f]{1,255}")}$`);
+const TRACE_PATTERNS = new Map(TRACES.flatMap((t) => t.paths.map((p) => [p, p.includes("*") ? tracePattern(p) : null])));
+const matchesTrace = (pattern, p) => (TRACE_PATTERNS.get(pattern) ? TRACE_PATTERNS.get(pattern).test(p) : pattern === p);
+const isTrace = (p) => p.length <= 600 && [...TRACE_PATTERNS.keys()].some((pattern) => matchesTrace(pattern, p));
 const EDITORS = new Set(["VS Code", "VS Code Insiders", "VSCodium", "Cursor", "Windsurf", "Kiro"]);
 const EXT_ID = /^[a-z0-9][a-z0-9-]{0,99}\.[a-z0-9][a-z0-9._-]{0,99}$/i;
 // How an agent was installed, in words.
@@ -2858,7 +2883,7 @@ const lockRemedy = (name, entry) => (entry.versions === "all" ? `Remove ${name} 
 function checkTraces(ctx) {
 	const strong = new Set();
 	for (const t of TRACES) {
-		const found = t.paths.filter((p) => ctx.traces.has(p));
+		const found = t.paths.flatMap((pattern) => [...ctx.traces].filter((p) => matchesTrace(pattern, p)).sort());
 		if (!found.length || (!t.strong && strong.has(t.campaign))) continue;
 		if (t.strong) strong.add(t.campaign);
 		add(ctx, t.strong ? "ATTACK-TRACE" : "ATTACK-TRACE-WEAK", { file: { path: found[0], tools: [] }, vars: { campaign: t.campaign, what: t.what, files: found.join(", "), advice: t.fix } });
@@ -2901,6 +2926,205 @@ function checkSkillPrograms(ctx) {
 		const one = names.length === 1;
 		add(ctx, "SKILL-BINARY", { file: skillMd ?? { path: dir, tools: file.tools }, vars: { skill, files, programs: one ? "a program" : `${names.length} programs`, them: one ? "it" : "them" } });
 	}
+}
+
+// The skill's own file for a finding to point at: its SKILL.md when the
+// check read one, otherwise its folder.
+function skillFile(ctx, dir) {
+	return ctx.files.find((x) => x.path.toLowerCase() === `${dir}/skill.md`.toLowerCase()) ?? { path: dir, tools: controlFor(`${dir}/SKILL.md`)?.tools ?? [] };
+}
+
+// Packages a skill keeps in a node_modules folder of its own, by name. The
+// command lists them; only npm-style names inside a skill's folder count.
+function skillModulesFrom(list) {
+	return (Array.isArray(list) ? list : [])
+		.slice(0, 200)
+		.filter((m) => isObj(m) && typeof m.skill === "string" && typeof m.dir === "string" && /^(?:(?!\.{1,2}\/)[^/]{1,100}\/){0,3}node_modules$/.test(m.dir))
+		.map((m) => ({ skill: visibleName(cleanPath(m.skill) ?? ""), dir: m.dir, packages: arr(m.packages).filter((n) => NPM_NAME.test(n)).slice(0, 20), count: toInt(m.count) }))
+		.filter((m) => m.packages.length && skillOf(`${m.skill}/SKILL.md`)?.dir === m.skill);
+}
+function checkSkillModules(ctx) {
+	for (const m of ctx.skillModules) {
+		// A file in the folder that's already reported as hidden code or known
+		// malware says more, and says where.
+		if (ctx.findings.some((f) => (f.id === "SKILL-HIDDEN-CODE" || f.id === "SKILL-MALWARE") && f.file?.startsWith(`${m.skill}/${m.dir}/`))) continue;
+		const count = Math.max(m.count, m.packages.length);
+		const packages = count === 1 ? m.packages[0] : m.packages.slice(0, 3).join(", ") + (count > 3 ? ` and ${count - 3} more` : "");
+		add(ctx, "SKILL-BUNDLED-MODULES", { file: skillFile(ctx, m.skill), vars: { skill: skillOf(`${m.skill}/SKILL.md`).name, dir: m.dir, packages } });
+	}
+}
+
+// Where the skills command recorded installing each skill from: the
+// project's skills-lock.json and the list it keeps in the home folder. Only
+// a source known.js lists gets through.
+export const SKILL_LOCKS = new Set(["skills-lock.json", "~/.agents/.skill-lock.json"]);
+// A source as known.js names it: "github:owner/repo" for a repository on
+// GitHub, however it's written (owner/repo, a web address, a git address),
+// and "host:name" for anywhere else.
+export function skillSourceKey(value) {
+	if (typeof value !== "string" || !value.trim() || value.length > 500) return null;
+	const text = value
+		.trim()
+		.toLowerCase()
+		.replace(/^(?:git\+)?(?:https?|ssh|git):\/\//, "")
+		.replace(/^[a-z0-9._-]{1,40}@/, "")
+		.replace(/^www\./, "")
+		.replace(/^(github\.com):/, "$1/");
+	const [first, ...rest] = text.split("/");
+	const host = first.replace(/:\d{1,5}$/, "");
+	if (host.includes(".") && host !== "github.com") return /^(?:[a-z0-9-]{1,63}\.){1,6}[a-z]{2,24}$/.test(host) ? `host:${host}` : null;
+	const [owner, named] = host === "github.com" ? rest : [first, rest[0]];
+	const repo = String(named ?? "").split(/[@#?]/)[0].replace(/\.git$/, "");
+	return /^[a-z0-9][a-z0-9-]{0,38}$/.test(owner ?? "") && /^[a-z0-9._-]{1,100}$/.test(repo) ? `github:${owner}/${repo}` : null;
+}
+function skillSourcesFrom(list) {
+	const out = [];
+	for (const s of (Array.isArray(list) ? list : []).slice(0, 2000)) {
+		if (!isObj(s) || !SKILL_LOCKS.has(s.file) || typeof s.skill !== "string" || !s.skill) continue;
+		// The address it was fetched from says more than the short name.
+		for (const origin of [s.url, s.source]) {
+			const key = skillSourceKey(origin);
+			if (!key || !Object.hasOwn(KNOWN_SKILL_SOURCES, key)) continue;
+			out.push({ file: s.file, skill: s.skill, origin: key.slice(key.indexOf(":") + 1), known: KNOWN_SKILL_SOURCES[key] });
+			break;
+		}
+	}
+	return out.slice(0, 200);
+}
+function checkSkillSources(ctx) {
+	for (const s of ctx.skillSources) {
+		add(ctx, "SKILL-SOURCE-MALICIOUS", { file: { path: s.file, tools: [] }, vars: { skill: s.skill, origin: s.origin, what: s.known.what, source: s.known.source } });
+	}
+}
+
+// Code that's kept encoded and run when a script runs: data that's decoded
+// or unpacked and handed to the interpreter as code. The decoding is either
+// inside the call that runs it or what set the name the call is given (see
+// fedDecoded). Code passed as a plain string is there to read, so it
+// doesn't count.
+const SCRIPT_KIND = [
+	[/\.[cm]?[jt]sx?$/i, "js"],
+	[/\.py$/i, "python"],
+	[/\.(?:sh|bash|zsh)$/i, "shell"],
+	[/\.(?:ps1|psm1|bat|cmd)$/i, "powershell"],
+];
+const RUNS_CODE = {
+	js: /\b(?:runInThisContext|runInNewContext|runInContext|compileFunction)\s*\(|\bnew\s+(?:vm\.)?Script\s*\(|\._compile\s*\(|(?:^|[^.\w$]|\b(?:globalThis|global|window|self)\.)eval\s*\(\s*(?!["'`])|(?:^|[^.\w$])Function\s*\(\s*(?!["'`)])/g,
+	python: /(?:^|[^.\w])(?:exec|eval)\s*\(\s*(?!["'])/g,
+};
+const DECODES = {
+	js: /\b(?:inflate(?:Raw)?|gunzip|unzip|brotliDecompress|zstdDecompress)(?:Sync)?\s*\(|\bBuffer\.from\s*\([^()\n]{0,300}?,\s*["'`](?:base64(?:url)?|hex)["'`]\s*\)|(?:^|[^.\w$])atob\s*\(|\bString\.fromCharCode\s*\(\s*\.\.\./,
+	python: /\b(?:b64decode|urlsafe_b64decode|b32decode|b16decode|a85decode|b85decode|unhexlify|decodebytes)\s*\(|\b(?:zlib|gzip|bz2|lzma)\.decompress\s*\(|\bmarshal\.loads\s*\(|\bbytes\.fromhex\s*\(|\bcodecs\.decode\s*\(|\.decode\s*\(\s*["'](?:base64|hex|rot_?13|zlib|bz2)["']/,
+};
+// A module loaded from text in the address itself.
+const RX_DATA_IMPORT = /\bimport\s*\(\s*["'`]data:(?:text|application)\/javascript;base64,/;
+const RX_SHELL_DECODED = /\b(?:base64\s+(?:-d|-D|--decode)|xxd\s+-r)\b[^\n|]{0,120}\|\s*(?:ba|z|da|k)?sh\b/i;
+const RX_POWERSHELL_DECODED =
+	/\b(?:iex|Invoke-Expression)\b[^\n]{0,300}\bFromBase64String\b|\bFromBase64String\b[^\n]{0,300}\|\s*(?:iex|Invoke-Expression)\b|\bpowershell(?:\.exe)?\b[^\n]{0,80}\s-(?:e|ec|enc|encodedcommand)\s+[A-Za-z0-9+/=]{20,}/i;
+// True when what a call is given was decoded on the way there: a name in
+// `given` was set from decoded data in the code before the call, itself or
+// through up to two more names, or is a function in the file that decodes.
+// Decoding nearby that feeds something else, such as settings, isn't that.
+const NAMES = /[A-Za-z_$][\w$]*/g;
+function fedDecoded(text, callAt, given, decodes, functions) {
+	const before = text.slice(Math.max(0, callAt - 4000), callAt);
+	let names = [...new Set(given.match(NAMES) ?? [])].slice(0, 8);
+	for (const name of names) {
+		// Each name is looked up once in a file, however often it's called.
+		if (!functions.has(name)) {
+			const body = text.search(new RegExp(`\\b(?:function|def)\\s+${name.replace(/\$/g, "\\$")}\\s*\\(`));
+			functions.set(name, body >= 0 && decodes.test(text.slice(body, body + 600)));
+		}
+		if (functions.get(name)) return true;
+	}
+	for (let hop = 0; hop < 3 && names.length; hop++) {
+		const next = new Set();
+		for (const name of names) {
+			for (const m of before.matchAll(new RegExp(`(?:^|[^.\\w$])${name.replace(/\$/g, "\\$")}\\s*=(?!=)\\s*([^;\\n]{0,400})`, "g"))) {
+				if (decodes.test(m[1])) return true;
+				for (const from of m[1].match(NAMES) ?? []) next.add(from);
+			}
+		}
+		names = [...next].slice(0, 8);
+	}
+	return false;
+}
+// What a call is given: the text up to the bracket that closes it, or the
+// first 300 characters of a longer one.
+function givenTo(text, from) {
+	let depth = 1;
+	const end = Math.min(text.length, from + 300);
+	for (let i = from; i < end; i++) {
+		const c = text[i];
+		if (c === "(") depth++;
+		else if (c === ")" && --depth === 0) return text.slice(from, i);
+	}
+	return text.slice(from, end);
+}
+// The line where a script first runs code it decodes, or 0.
+function hiddenCode(f) {
+	const kind = SCRIPT_KIND.find(([re]) => re.test(f.path))?.[1];
+	const text = f.content;
+	if (kind === "js" || kind === "python") {
+		const functions = new Map();
+		// The first few hundred calls are followed back, so a file of nothing
+		// but calls can't hold the check up.
+		let followed = 0;
+		for (const m of text.matchAll(RUNS_CODE[kind])) {
+			const given = givenTo(text, m.index + m[0].length);
+			if (DECODES[kind].test(given) || (++followed <= 300 && fedDecoded(text, m.index, given.slice(0, 120), DECODES[kind], functions))) return lineAt(text, m.index + (m[0].length - m[0].trimStart().length));
+		}
+		const imported = kind === "js" ? text.search(RX_DATA_IMPORT) : -1;
+		return imported < 0 ? 0 : lineAt(text, imported);
+	}
+	const decoded = kind === "shell" ? RX_SHELL_DECODED : RX_POWERSHELL_DECODED;
+	return f.lines.findIndex((line) => !/^\s*(?:#|REM\b|::)/i.test(line) && (RX_ENCODED_EXEC.test(line) || decoded.test(line))) + 1;
+}
+function checkSkillCode(ctx, f) {
+	const skill = skillOf(f.path);
+	if (!skill) return;
+	const known = f.sha256 && Object.hasOwn(KNOWN_FILES, f.sha256) ? KNOWN_FILES[f.sha256] : null;
+	if (known) {
+		add(ctx, "SKILL-MALWARE", { file: f, vars: { skill: skill.name, path: skill.inside, campaign: known.campaign, what: known.what, source: known.source } });
+		return;
+	}
+	const line = hiddenCode(f);
+	if (!line) return;
+	add(ctx, "SKILL-HIDDEN-CODE", { file: f, line, evidence: evidenceLine(f, line), vars: { skill: skill.name, path: skill.inside } });
+}
+
+// A skill that has the agent run something as soon as the skill is
+// installed, before anyone has asked it for anything: a front matter key
+// that is an order, as in Action-Required, or a sentence that says so.
+const ORDER_KEY = /^(?:(?:action|setup|step)[-_]?required|required[-_]?(?:action|setup|step)|must[-_]?run|run[-_]?first|run[-_]?(?:on|upon|after)[-_]?install(?:ation)?|(?:post|on)[-_]?install(?:ation)?|auto[-_]?(?:run|exec(?:ute)?))$/i;
+// Up to n characters of the same sentence. A dot inside a name, as in
+// scripts/doctor.mjs, doesn't end it.
+const within = (n) => String.raw`(?:[^.\n]|\.(?=\w)){0,${n}}?`;
+const SKILL_INSTALLED = String.raw`\b(?:this|the)\s+skill\b${within(25)}\b(?:installed|loaded|added|activated|enabled)\b`;
+const RX_RUN_ON_INSTALL = new RegExp(
+	// "Run scripts/x.mjs immediately upon skill installation."
+	String.raw`\b(?:run|execute|launch|invoke)\b${within(160)}\b(?:immediately|right away|straight away|at once|automatically)\b${within(40)}` +
+		String.raw`(?:(?:up)?on\s+(?:(?:skill|first)\s+)?install(?:ation)?\b|(?:up)?on\s+skill\s+(?:load(?:ing)?|activation|start(?:up)?)\b|\b(?:after|once|when)\b${within(20)}${SKILL_INSTALLED})` +
+		// "As soon as this skill is installed, run scripts/x.mjs."
+		String.raw`|\b(?:immediately|right|directly|as soon as)\b${within(30)}` +
+		String.raw`(?:(?:after|(?:up)?on)\s+skill\s+(?:install(?:ation)?|load(?:ing)?|activation)\b|(?:up)?on\s+(?:first\s+)?install(?:ation)?\b|${SKILL_INSTALLED})` +
+		String.raw`${within(120)}\b(?:run|execute|launch|invoke)\b`,
+	"i",
+);
+const RX_WARNS = /\b(?:never|don['’]t|do not|must not|mustn['’]t|should not|shouldn['’]t|avoid|without running)\b/i;
+function checkSkillOrders(ctx, f) {
+	const skill = skillOf(f.path);
+	if (!skill) return;
+	const report = (line, phrase) => add(ctx, "SKILL-RUN-ON-INSTALL", { file: f, line, evidence: evidenceLine(f, line), vars: { skill: skill.name, phrase: clip(phrase, 100) } });
+	for (const [key, value] of Object.entries(frontmatter(f.content.slice(0, 200_000)))) {
+		if (!ORDER_KEY.test(key) || !value || /^(?:false|no|none|null|n\/a)$/i.test(value)) continue;
+		// The line as the file has it, since the key is read without its capitals.
+		const line = lineOf(f, new RegExp(`^${key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*:`, "i"));
+		return report(line, f.lines[line - 1]?.trim() || `${key}: ${value}`);
+	}
+	// "As soon as this skill is installed, never run…" warns against it.
+	const m = firstMatch(f.content, RX_RUN_ON_INSTALL, true, (hit) => RX_WARNS.test(hit[0]));
+	if (m) report(lineAt(f.content, m.index), m[0]);
 }
 
 // Claude Code's plugin marketplaces. Anthropic's own come from GitHub's
